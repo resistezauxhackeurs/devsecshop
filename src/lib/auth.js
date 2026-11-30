@@ -1,5 +1,6 @@
 // devsecshop/src/lib/auth.js
 // Helpers d'authentification basés sur un JWT stocké en cookie.
+// VERSION CORRIGÉE (TP6) : algorithme épinglé, aucun jeton non signé accepté.
 
 'use strict';
 
@@ -11,7 +12,7 @@ function sign(user) {
   return jwt.sign(
     { uid: user.id, username: user.username, is_admin: !!user.is_admin },
     config.jwtSecret,
-    { expiresIn: '2h' }
+    { algorithm: 'HS256', expiresIn: '2h' }
   );
 }
 
@@ -20,7 +21,9 @@ function currentUser(req) {
   const token = req.cookies && req.cookies.session;
   if (!token) return null;
   try {
-    return jwt.verify(token, config.jwtSecret);
+    // FIX JWT : vérification stricte — algorithme épinglé HS256, la signature
+    // est toujours contrôlée (les jetons alg:none sont rejetés).
+    return jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch (e) {
     return null;
   }
