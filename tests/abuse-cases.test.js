@@ -13,7 +13,7 @@ function call(server, method, path, body, cookie) {
     const r = http.request({ port: server.address().port, path, method,
       headers: Object.assign({ Cookie: cookie || '' },
         body ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}) },
-      (res) => { let b=''; res.on('data',c=>b+=c); res.on('end',()=>resolve({status:res.statusCode, body:b})); });
+      (res) => { let b=''; res.on('data',c=>b+=c); res.on('end',()=>resolve({status:res.statusCode, body:b, headers:res.headers})); });
     if (body) r.write(data); r.end();
   });
 }
@@ -29,7 +29,14 @@ test('IDOR : bob ne voit pas la commande d\'alice', async () => {
 });
 test('Mass assignment : is_admin non forçable', async () => {
   const s = app.listen(0);
-  const r = await call(s, 'POST', '/account/profile', { email: 'b@x.t', is_admin: '1' }, bob());
+  const cookie = bob();
+  // Récupère un éventuel jeton CSRF (présent à partir du TP9) pour que ce test
+  // vérifie bien le mass assignment, et non la protection CSRF.
+  const g = await call(s, 'GET', '/account/profile', null, cookie);
+  const csrfCookie = (g.headers['set-cookie'] || []).find((c) => c.startsWith('csrf='));
+  const token = csrfCookie ? csrfCookie.split(';')[0].split('=')[1] : '';
+  const full = cookie + (csrfCookie ? '; csrf=' + token : '');
+  const r = await call(s, 'POST', '/account/profile', { email: 'b@x.t', is_admin: '1', _csrf: token }, full);
   assert.match(r.body, /Admin : <strong>non/);
   s.close();
 });
