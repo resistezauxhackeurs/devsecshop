@@ -17,6 +17,10 @@ const _ = require('lodash');
 const router = express.Router();
 const { db } = require('../lib/db');
 const { requireAuth } = require('../lib/auth');
+const fs = require('fs');
+const path = require('path');
+
+const AVATAR_DIR = path.join(__dirname, '..', '..', 'public', 'avatars');
 
 // Liste des commandes de l'utilisateur courant.
 router.get('/orders', requireAuth, (req, res) => {
@@ -68,6 +72,19 @@ router.get('/prefs', requireAuth, (req, res) => {
   // ⚠️ Désérialisation non fiable -> RCE si le cookie contient _$$ND_FUNC$$_.
   const prefs = serialize.unserialize(Buffer.from(raw, 'base64').toString('utf8'));
   res.json(prefs);
+});
+
+// Upload d'avatar : enregistre un fichier dans public/avatars (servi en statique).
+// ⚠️ Upload non restreint : le nom est utilisé tel quel (path traversal) et le
+//    contenu n'est pas validé (un .svg/.html servi depuis /avatars exécute du JS).
+router.post('/avatar', requireAuth, (req, res) => {
+  const { filename, data } = req.body;
+  if (!filename || !data) {
+    return res.status(400).json({ ok: false, error: 'filename et data (base64) requis.' });
+  }
+  fs.mkdirSync(AVATAR_DIR, { recursive: true });
+  fs.writeFileSync(path.join(AVATAR_DIR, filename), Buffer.from(data, 'base64'));
+  res.json({ ok: true, url: '/avatars/' + filename });
 });
 
 module.exports = router;
