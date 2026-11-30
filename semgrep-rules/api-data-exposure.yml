@@ -1,0 +1,20 @@
+# devsecshop/semgrep-rules/api-data-exposure.yml
+# TP7 - Exposition de données d'API (API3). Heuristique : un objet issu d'un
+# "SELECT *" renvoyé tel quel via res.json. Complément des tests d'abus (non
+# suffisant seul : l'autorisation BOLA/BFLA ne se voit pas statiquement).
+rules:
+  - id: api-excessive-data-exposure
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Un objet issu d'un "SELECT *" est renvoyé tel quel au client (res.json).
+      Risque d'exposition de champs sensibles (hash de mot de passe, is_admin...).
+      Renvoyer une liste blanche de champs (DTO) au lieu de la ligne brute.
+    metadata:
+      cwe: "CWE-213: Exposure of Sensitive Information Due to Incompatible Policies"
+      owasp: "API3:2023 - Broken Object Property Level Authorization"
+    patterns:
+      - pattern: |
+          $ROW = db.prepare("=~/select\s+\*/i").get(...);
+          ...
+          res.json($ROW);
