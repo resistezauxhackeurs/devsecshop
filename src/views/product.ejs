@@ -11,4 +11,20 @@
     <button type="submit">Ajouter au panier</button>
   </form>
 </div>
+
+<div class="card">
+  <h3>Avis clients</h3>
+  <% reviews.forEach(r => { %>
+    <div class="card">
+      <strong><%= r.author %></strong>
+      <!-- ⚠️ XSS stockée : le corps de l'avis est rendu sans échappement. -->
+      <p><%- r.body %></p>
+    </div>
+  <% }) %>
+  <form method="post" action="/products/<%= product.id %>/reviews">
+    <label>Votre nom</label><input name="author" value="">
+    <label>Votre avis</label><textarea name="body" rows="3"></textarea>
+    <p><button type="submit">Publier l'avis</button></p>
+  </form>
+</div>
 <%- include('partials/footer') %>

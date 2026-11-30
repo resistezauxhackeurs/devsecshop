@@ -45,6 +45,7 @@ app.use('/products', require('./routes/products'));
 app.use('/cart', require('./routes/cart'));
 app.use('/account', require('./routes/account'));
 app.use('/admin', require('./routes/admin'));
+app.use('/api/v1', require('./routes/api'));
 
 // Démarrage (sauf si importé par les tests).
 // NB : les tests ne passent pas par ici (require.main !== module) ; ils seedent
