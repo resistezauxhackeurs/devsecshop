@@ -109,7 +109,7 @@ router.post('/import-catalog', requireAdmin, (req, res) => {
 router.post('/import-settings', requireAdmin, (req, res) => {
   const text = req.body.yaml || '';
   try {
-    const settings = yaml.load(text);
+    const settings = yaml.safeLoad(text);
     console.log('Réglages importés : ' + settings);
     res.json({ ok: true, applied: Object.keys(settings || {}) });
   } catch (e) {
