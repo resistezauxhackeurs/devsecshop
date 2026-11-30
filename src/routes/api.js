@@ -11,13 +11,16 @@
 //    blanche -> is_admin (entre autres) modifiable par l'utilisateur lui-même.
 // ⚠️ VULN (TP7 - API5 BFLA)   : GET /api/v1/admin/overview n'exige que requireAuth
 //    (pas requireAdmin) -> fonction d'administration ouverte à tout compte connecté.
+// ⚠️ VULN (TP7 - IDOR vertical) : POST /api/v1/users/:id/session émet un jeton de
+//    session pour l'id demandé sans contrôle de propriété -> demander l'id d'un
+//    admin renvoie une session admin (usage des droits d'un compte plus privilégié).
 
 'use strict';
 
 const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
-const { requireAuth } = require('../lib/auth');
+const { requireAuth, sign } = require('../lib/auth');
 
 // GET /api/v1/users/:id — fiche utilisateur.
 // ⚠️ BOLA (API1) : aucun contrôle de propriété sur :id.
@@ -51,6 +54,18 @@ router.get('/admin/overview', requireAuth, (req, res) => {
     .prepare('SELECT COALESCE(SUM(total_cents), 0) AS total FROM orders')
     .get().total;
   res.json({ users, orders_revenue_cents: revenue });
+});
+
+// POST /api/v1/users/:id/session — « reprendre ma session sur un autre appareil ».
+// Pensé pour que l'utilisateur réémette SON propre jeton ; livré sans contrôle.
+// ⚠️ IDOR vertical (API1 -> escalade de privilèges) : :id n'est pas comparé à
+//    l'appelant -> POST /api/v1/users/1/session (admin) renvoie une session admin,
+//    réutilisable comme cookie `session=` pour atteindre les fonctions d'admin.
+router.post('/users/:id/session', requireAuth, (req, res) => {
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+  const token = sign(user); // jeton émis pour N'IMPORTE quel compte, admin compris.
+  res.json({ token, user_id: user.id, is_admin: !!user.is_admin });
 });
 
 module.exports = router;
