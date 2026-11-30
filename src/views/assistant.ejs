@@ -1,0 +1,17 @@
+<%- include('partials/header') %>
+<!-- devsecshop/src/views/assistant.ejs -->
+<h1>🤖 Assistant CorpBot</h1>
+<p>Pose une question sur le catalogue DevSecShop.</p>
+<div class="card" style="max-width:640px">
+  <form method="post" action="/assistant">
+    <label>Ta question</label>
+    <textarea name="message" rows="3"><%= message %></textarea>
+    <p><button type="submit">Envoyer</button></p>
+  </form>
+  <% if (reply) { %>
+    <div class="card"><strong>CorpBot :</strong>
+      <pre style="white-space:pre-wrap"><%= reply %></pre>
+    </div>
+  <% } %>
+</div>
+<%- include('partials/footer') %>
