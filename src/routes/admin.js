@@ -111,7 +111,7 @@ router.post('/import-settings', requireAdmin, (req, res) => {
   const text = req.body.yaml || '';
   try {
     // FIX : js-yaml v4, load() est sûr par défaut (schéma sans !!js/function).
-    const settings = yaml.load(text) || {};
+    const settings = yaml.safeLoad(text) || {};
     res.json({ ok: true, applied: Object.keys(settings) });
   } catch (e) {
     res.status(400).json({ ok: false, error: 'YAML invalide.' });
