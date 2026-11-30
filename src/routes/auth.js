@@ -45,7 +45,8 @@ router.post('/login', loginLimiter, (req, res) => {
     return res.status(401).render('login', { error: 'Identifiants invalides.' });
   }
 
-  res.cookie('session', sign(user), { httpOnly: true });
+  // FIX CSRF : SameSite empêche l'envoi du cookie de session en requête cross-site.
+  res.cookie('session', sign(user), { httpOnly: true, sameSite: 'strict' });
   res.redirect('/');
 });
 
@@ -60,7 +61,7 @@ router.post('/register', (req, res) => {
       .prepare('INSERT INTO users (username, password, email, is_admin) VALUES (?, ?, ?, 0)')
       .run(username, md5(password || ''), email || null);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-    res.cookie('session', sign(user), { httpOnly: true });
+    res.cookie('session', sign(user), { httpOnly: true, sameSite: 'strict' });
     res.redirect('/');
   } catch (e) {
     res.status(400).render('register', { error: 'Inscription impossible.' });

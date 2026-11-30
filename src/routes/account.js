@@ -15,6 +15,7 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
 const { requireAuth } = require('../lib/auth');
+const { issueToken, verify } = require('../lib/csrf');
 
 router.get('/orders', requireAuth, (req, res) => {
   const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.user.uid);
@@ -30,16 +31,20 @@ router.get('/orders/:id', requireAuth, (req, res) => {
 
 router.get('/profile', requireAuth, (req, res) => {
   const u = db.prepare('SELECT id, username, email, is_admin FROM users WHERE id = ?').get(req.user.uid);
-  res.render('profile', { profile: u, saved: false });
+  const csrfToken = issueToken(req, res);
+  res.render('profile', { profile: u, saved: false, csrfToken });
 });
 
 // FIX mass assignment : liste blanche explicite ; is_admin jamais pris du body.
+// FIX CSRF : jeton anti-CSRF obligatoire sur cette action qui modifie l'état.
 router.post('/profile', requireAuth, (req, res) => {
+  if (!verify(req)) return res.status(403).send('Jeton CSRF invalide ou manquant.');
   const u = db.prepare('SELECT id, username, email, is_admin FROM users WHERE id = ?').get(req.user.uid);
   const email = typeof req.body.email === 'string' ? req.body.email : u.email;
   db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, u.id);
   const updated = db.prepare('SELECT id, username, email, is_admin FROM users WHERE id = ?').get(u.id);
-  res.render('profile', { profile: updated, saved: true });
+  const csrfToken = issueToken(req, res);
+  res.render('profile', { profile: updated, saved: true, csrfToken });
 });
 
 // Préférences — FIX : JSON pur, aucune exécution de code à la lecture.

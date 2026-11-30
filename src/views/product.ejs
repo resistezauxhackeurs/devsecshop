@@ -17,8 +17,8 @@
   <% reviews.forEach(r => { %>
     <div class="card">
       <strong><%= r.author %></strong>
-      <!-- ⚠️ XSS stockée : le corps de l'avis est rendu sans échappement. -->
-      <p><%- r.body %></p>
+      <!-- FIX XSS stockée : échappement à l'affichage (<%= %>). -->
+      <p><%= r.body %></p>
     </div>
   <% }) %>
   <form method="post" action="/products/<%= product.id %>/reviews">

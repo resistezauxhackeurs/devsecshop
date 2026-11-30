@@ -1,0 +1,19 @@
+# devsecshop/semgrep-rules/xss-ejs-unescaped.yml
+# TP9 - Sortie EJS non échappée (<%- ... %>) : vecteur de XSS quand la valeur
+# provient de l'utilisateur. include() est exclu (c'est du HTML de gabarit).
+rules:
+  - id: ejs-unescaped-output
+    languages: [generic]
+    severity: ERROR
+    paths:
+      include:
+        - "*.ejs"
+    message: >
+      Sortie EJS non échappée (<%- ... %>). Si la valeur vient de l'utilisateur,
+      c'est une XSS. Utiliser <%= ... %> (échappement) sauf pour du HTML de confiance.
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting (XSS)"
+      owasp: "A03:2021 - Injection"
+    patterns:
+      - pattern: <%- ... %>
+      - pattern-not: <%- include(...) %>

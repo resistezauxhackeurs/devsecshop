@@ -1,0 +1,27 @@
+# devsecshop/.github/workflows/09-sast-xss.yml
+# TP9 - Vulnérabilités côté client : XSS (SAST sur les gabarits) + CSRF (tests).
+# Semgrep repère les sorties EJS non échappées ; les tests d'abus vérifient
+# l'échappement effectif et la protection CSRF. Sur le code corrigé : tout passe.
+name: Security - Client-side (XSS / CSRF)
+on:
+  workflow_dispatch:   # execution MANUELLE seulement (cours en local ; CI de reference)
+jobs:
+  xss-csrf-tests:
+    name: Tests d'abus XSS / CSRF (bloquant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Seed + tests d'abus client
+        run: npm run seed && node --test tests/xss-csrf.test.js
+  semgrep-xss:
+    name: Semgrep - sorties EJS non échappées (bloquant)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --error --config ./semgrep-rules/xss-ejs-unescaped.yml

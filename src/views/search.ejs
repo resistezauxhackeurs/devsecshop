@@ -6,8 +6,8 @@
   <p><button type="submit">Rechercher</button></p>
 </form>
 <% if (q) { %>
-  <!-- ⚠️ XSS réfléchie : le terme recherché est réaffiché sans échappement. -->
-  <p>Résultats pour « <%- q %> »</p>
+  <!-- FIX XSS réfléchie : échappement du terme réaffiché (<%= %>). -->
+  <p>Résultats pour « <%= q %> »</p>
 <% } %>
 <% if (error) { %><p class="err">Erreur SQL : <%= error %></p><% } %>
 <div class="grid">

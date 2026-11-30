@@ -4,6 +4,7 @@
 <% if (saved) { %><div class="card">Profil mis à jour.</div><% } %>
 <div class="card" style="max-width:420px">
   <form method="post" action="/account/profile">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Nom</label><input value="<%= profile.username %>" disabled>
     <label>Email</label><input name="email" value="<%= profile.email || '' %>">
     <p>Admin : <strong><%= profile.is_admin ? 'oui' : 'non' %></strong></p>
