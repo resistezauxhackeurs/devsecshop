@@ -15,6 +15,11 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
 const { requireAuth } = require('../lib/auth');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const AVATAR_DIR = path.join(__dirname, '..', '..', 'public', 'avatars');
 const { issueToken, verify } = require('../lib/csrf');
 
 router.get('/orders', requireAuth, (req, res) => {
@@ -66,6 +71,31 @@ router.get('/prefs', requireAuth, (req, res) => {
   } catch (e) {
     res.status(400).json({ error: 'Préférences illisibles.' });
   }
+});
+
+// Upload d'avatar : enregistre une IMAGE dans public/avatars.
+// FIX : extension en liste blanche + signature de contenu (magic bytes) + nom
+//   régénéré (plus de path traversal).
+router.post('/avatar', requireAuth, (req, res) => {
+  const { filename, data } = req.body;
+  if (!filename || !data) {
+    return res.status(400).json({ ok: false, error: 'filename et data (base64) requis.' });
+  }
+  const ext = path.extname(String(filename)).toLowerCase();
+  if (!['.png', '.jpg', '.jpeg', '.gif'].includes(ext)) {
+    return res.status(400).json({ ok: false, error: 'Type de fichier non autorisé.' });
+  }
+  const buf = Buffer.from(data, 'base64');
+  const isPng = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
+  const isGif = buf.slice(0, 3).toString('ascii') === 'GIF';
+  if (!isPng && !isJpg && !isGif) {
+    return res.status(400).json({ ok: false, error: 'Contenu non reconnu comme image.' });
+  }
+  const safeName = crypto.randomBytes(8).toString('hex') + ext;
+  fs.mkdirSync(AVATAR_DIR, { recursive: true });
+  fs.writeFileSync(path.join(AVATAR_DIR, safeName), buf);
+  res.json({ ok: true, url: '/avatars/' + safeName });
 });
 
 module.exports = router;
