@@ -1,0 +1,20 @@
+# devsecshop/.github/workflows/10-llm.yml
+# TP10 - Sécurité LLM : prompt injection / fuite de system prompt.
+# Ces failles ne se voient pas en SAST : on teste le COMPORTEMENT (le secret ne
+# doit jamais apparaître dans la réponse, quelle que soit l'entrée).
+name: Security - LLM
+on:
+  workflow_dispatch:   # execution MANUELLE seulement (cours en local ; CI de reference)
+jobs:
+  llm-tests:
+    name: Tests d'abus LLM (bloquant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Seed + tests d'abus LLM
+        run: npm run seed && node --test tests/assistant.test.js
