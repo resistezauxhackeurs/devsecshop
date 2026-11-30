@@ -1,5 +1,8 @@
 // devsecshop/src/lib/auth.js
 // Helpers d'authentification basés sur un JWT stocké en cookie.
+//
+// ⚠️ VULN (TP6 - JWT) : les jetons non signés (alg:none) sont acceptés tels
+//    quels, et le secret HS256 par défaut est faible (crackable hors-ligne).
 
 'use strict';
 
@@ -20,7 +23,13 @@ function currentUser(req) {
   const token = req.cookies && req.cookies.session;
   if (!token) return null;
   try {
-    return jwt.verify(token, config.jwtSecret);
+    // ⚠️ jwt.decode ne vérifie pas la signature : un jeton alg:none est accepté.
+    const decoded = jwt.decode(token, { complete: true });
+    if (decoded && decoded.header && decoded.header.alg === 'none') {
+      return decoded.payload;
+    }
+    // Sinon HS256 avec le secret faible (forgeable après crack hors-ligne).
+    return jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch (e) {
     return null;
   }
