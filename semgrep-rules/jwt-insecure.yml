@@ -1,20 +1,23 @@
 # devsecshop/semgrep-rules/jwt-insecure.yml
-# TP6 - Vérification JWT non sûre : jwt.decode() ne contrôle pas la signature
-# (accepte alg:none et toute forge), ou 'none' autorisé dans algorithms.
+# TP6 - Vérification JWT non sûre : verify "maison", algorithme pris du jeton,
+# alg:none accepté, clé choisie par le header (kid), jwt.decode sans vérif.
 rules:
   - id: jwt-insecure-verification
     languages: [javascript, typescript]
     severity: ERROR
     message: >
-      Vérification JWT non sûre : jwt.decode() ne vérifie PAS la signature
-      (accepte alg:none et toute forge), ou l'algorithme 'none' est autorisé.
-      Utiliser jwt.verify(token, secret, { algorithms: ['HS256'] }) avec un
-      secret fort.
+      Vérification JWT non sûre : le code accepte alg:none, choisit la clé via le
+      header (kid), vérifie la signature à la main (HMAC) ou utilise jwt.decode().
+      Utiliser jwt.verify(token, secret, { algorithms: ['HS256'] }) avec un secret
+      fort, et ne jamais choisir l'algorithme ni la clé d'après le jeton.
     metadata:
       cwe: "CWE-347: Improper Verification of Cryptographic Signature"
       owasp: "A02:2021 - Cryptographic Failures"
     patterns:
       - pattern-either:
+          - pattern: $H.alg === "none"
+          - pattern: fs.readFileSync(path.join($D, $H.kid), ...)
+          - pattern: fs.readFileSync(path.join($D, $H.kid))
+          - pattern: crypto.createHmac("sha256", ...).update(...).digest("base64url")
           - pattern: jwt.decode(...)
-          - pattern: $J.decode(...)
           - pattern: jwt.verify(..., {..., algorithms: [..., "none", ...], ...})
