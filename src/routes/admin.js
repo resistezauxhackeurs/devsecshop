@@ -5,8 +5,6 @@
 //    côté serveur (accès réseau interne, métadonnées cloud, ports internes).
 // ⚠️ VULN (TP4 - XXE)   : /admin/import-catalog parse du XML avec entités
 //    externes activées (noent) -> lecture de fichiers, SSRF via entité.
-// ⚠️ VULN (TP6 - YAML)  : /admin/import-settings parse du YAML avec js-yaml 3
-//    load() (schéma complet) -> exécution de !!js/function.
 
 'use strict';
 
@@ -61,16 +59,13 @@ router.post('/import-catalog', requireAdmin, (req, res) => {
   }
 });
 
-// --- Désérialisation YAML -------------------------------------------------
-// Importe des réglages de boutique au format YAML.
+// --- Import de réglages YAML ----------------------------------------------
+// Importe des réglages de boutique au format YAML (schéma sûr : aucun code).
 router.post('/import-settings', requireAdmin, (req, res) => {
   const text = req.body.yaml || '';
   try {
-    // ⚠️ js-yaml 3 : load() utilise le schéma complet et accepte !!js/function.
-    const settings = yaml.load(text);
-    // La concaténation ci-dessous appelle settings.toString() : si le YAML a
-    // défini toString via !!js/function, le code est exécuté ici (RCE).
-    console.log('Réglages importés : ' + settings);
+    // safeLoad : schéma standard uniquement, !!js/function est rejeté.
+    const settings = yaml.safeLoad(text);
     res.json({ ok: true, applied: Object.keys(settings || {}) });
   } catch (e) {
     res.status(400).json({ ok: false, error: e.message });
