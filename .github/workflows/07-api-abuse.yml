@@ -1,0 +1,28 @@
+# devsecshop/.github/workflows/07-api-abuse.yml
+# TP7 - Sécurité des API : tests d'abus (BOLA, BFLA, mass assignment, exposition).
+# Les failles d'autorisation d'API ne se voient pas en SAST : le garde-fou en CI,
+# ce sont les tests d'abus rejoués à chaque push. Sur le code corrigé, ils passent.
+name: Security - API Abuse
+on:
+  workflow_dispatch:   # execution MANUELLE seulement (cours en local ; CI de reference)
+jobs:
+  api-abuse:
+    name: Tests d'abus API (bloquant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Seed + tests d'abus API
+        run: npm run seed && node --test tests/api.test.js
+  semgrep-api:
+    name: Semgrep - exposition de données (informatif)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      # Heuristique : ne remplace pas les tests d'abus, les complète -> non bloquant.
+      - run: semgrep scan --config ./semgrep-rules/api-data-exposure.yml || true
