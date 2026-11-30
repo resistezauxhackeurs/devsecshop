@@ -6,13 +6,14 @@
 // - Exposition (API3)  : seuls les champs publics sont renvoyés (DTO publicUser).
 // - Mass assignment(API6): liste blanche des champs modifiables (email seul).
 // - BFLA (API5)        : la route d'administration exige requireAdmin.
+// - IDOR vertical      : la réémission de session est limitée à son propre compte.
 
 'use strict';
 
 const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
-const { requireAuth, requireAdmin } = require('../lib/auth');
+const { requireAuth, requireAdmin, sign } = require('../lib/auth');
 
 // Projection publique : jamais password, jamais is_admin.
 function publicUser(u) {
@@ -55,6 +56,18 @@ router.get('/admin/overview', requireAdmin, (req, res) => {
     .prepare('SELECT COALESCE(SUM(total_cents), 0) AS total FROM orders')
     .get().total;
   res.json({ users, orders_revenue_cents: revenue });
+});
+
+// POST /api/v1/users/:id/session — réémission de SA PROPRE session uniquement.
+// Contrôle de propriété : on ne peut pas minter la session d'un autre compte,
+// donc pas d'escalade verticale vers un admin via son id.
+router.post('/users/:id/session', requireAuth, (req, res) => {
+  if (Number(req.params.id) !== Number(req.user.uid)) {
+    return res.status(403).json({ error: 'Réémission limitée à votre propre compte.' });
+  }
+  const user = db.prepare('SELECT id, username, is_admin FROM users WHERE id = ?').get(req.user.uid);
+  if (!user) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+  res.json({ token: sign(user), user_id: user.id });
 });
 
 module.exports = router;

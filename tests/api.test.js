@@ -69,3 +69,15 @@ test('API5 BFLA : la fonction admin refuse un compte standard', async () => {
   assert.strictEqual(ok.status, 200, 'un admin y accède');
   s.close();
 });
+
+test('IDOR vertical : impossible de minter la session d\'un compte plus privilégié', async () => {
+  const s = app.listen(0);
+  // alice (id 2) demande un jeton de session pour l'admin (id 1) -> refus.
+  const r = await req(s, 'POST', '/api/v1/users/1/session', alice);
+  assert.strictEqual(r.status, 403, 'réémettre la session d\'un autre compte doit être refusé');
+  // alice peut réémettre SA propre session.
+  const ok = await req(s, 'POST', '/api/v1/users/2/session', alice);
+  assert.strictEqual(ok.status, 200, 'réémission de sa propre session autorisée');
+  assert.ok(ok.json && typeof ok.json.token === 'string', 'un jeton est renvoyé');
+  s.close();
+});
