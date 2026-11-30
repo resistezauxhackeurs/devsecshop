@@ -7,15 +7,12 @@
 //    externes activées (noent) -> lecture de fichiers, SSRF via entité.
 // ⚠️ VULN (TP6 - YAML)  : /admin/import-settings parse du YAML avec js-yaml 3
 //    load() (schéma complet) -> exécution de !!js/function.
-// ⚠️ VULN (TP7 - RCE)   : /admin/export construit une commande shell à partir
-//    d'une entrée utilisateur (injection de commande).
 
 'use strict';
 
 const express = require('express');
 const http = require('http');
 const https = require('https');
-const { execSync } = require('child_process');
 const yaml = require('js-yaml');
 const router = express.Router();
 const { db } = require('../lib/db');
@@ -80,19 +77,25 @@ router.post('/import-settings', requireAdmin, (req, res) => {
   }
 });
 
-// --- Injection de commande ------------------------------------------------
-// Exporte le catalogue dans un format choisi (génère un fichier via un outil shell).
+// --- Export catalogue -----------------------------------------------------
+// Exporte le catalogue dans un format choisi (liste blanche, aucun shell).
 router.post('/export', requireAdmin, (req, res) => {
-  const format = req.body.format || 'csv';
-  try {
-    // ⚠️ Injection : `format` est concaténé dans une commande shell.
-    const out = execSync('echo "Export au format ' + format + '" ', {
-      encoding: 'utf8'
-    });
-    res.send('<pre>' + out + '</pre>');
-  } catch (e) {
-    res.status(500).send('Erreur export : ' + e.message);
+  const format = (req.body.format || 'csv').toLowerCase();
+  const allowed = { csv: 1, json: 1 };
+  if (!allowed[format]) return res.status(400).send('Format non supporté.');
+
+  const products = db
+    .prepare('SELECT id, name, price_cents, stock FROM products ORDER BY id')
+    .all();
+
+  if (format === 'json') {
+    return res.type('application/json').send(JSON.stringify(products, null, 2));
   }
+  const header = 'id,name,price_cents,stock';
+  const rows = products.map((p) =>
+    [p.id, '"' + String(p.name).replace(/"/g, '""') + '"', p.price_cents, p.stock].join(',')
+  );
+  res.type('text/plain').send([header, ...rows].join('\n'));
 });
 
 module.exports = router;

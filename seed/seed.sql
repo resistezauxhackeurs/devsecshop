@@ -20,3 +20,7 @@ INSERT INTO products (name, description, price_cents, image_url, stock) VALUES
 -- Commande appartenant à alice (user_id = 2) : sert au TP IDOR (niveau 3).
 INSERT INTO orders (user_id, items_json, total_cents) VALUES
   (2, '[{"product_id":1,"qty":1,"unit_cents":8900}]', 8900);
+
+-- Avis de départ (sert de base au TP9 - XSS stockée).
+INSERT INTO reviews (product_id, author, body) VALUES
+  (1, 'alice', 'Super clavier, mes collègues adorent (ou pas).');
