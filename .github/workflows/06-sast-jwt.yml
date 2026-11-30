@@ -1,0 +1,27 @@
+# devsecshop/.github/workflows/06-sast-jwt.yml
+# TP6 - Sécurité des jetons JWT : signature nulle (alg:none) + secret faible.
+# Semgrep repère la vérification non sûre (jwt.decode / algorithms 'none') ;
+# les tests d'abus confirment le rejet des jetons forgés. Sur le fix : tout passe.
+name: Security - JWT
+on:
+  workflow_dispatch:   # execution MANUELLE seulement (cours en local ; CI de reference)
+jobs:
+  jwt-tests:
+    name: Tests d'abus JWT (bloquant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Seed + tests d'abus JWT
+        run: npm run seed && node --test tests/jwt.test.js
+  semgrep-jwt:
+    name: Semgrep - vérification JWT non sûre (bloquant)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --error --config ./semgrep-rules/jwt-insecure.yml
