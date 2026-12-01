@@ -14,6 +14,9 @@
 // ⚠️ VULN (TP7 - IDOR vertical) : POST /api/v1/users/:id/session émet un jeton de
 //    session pour l'id demandé sans contrôle de propriété -> demander l'id d'un
 //    admin renvoie une session admin (usage des droits d'un compte plus privilégié).
+// ⚠️ VULN (TP7 - API8 CORS) : l'origine de la requête est reflétée dans
+//    Access-Control-Allow-Origin avec Allow-Credentials:true -> n'importe quel
+//    site peut lire les réponses authentifiées de l'API dans le navigateur de la victime.
 
 'use strict';
 
@@ -21,6 +24,14 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
 const { requireAuth, sign } = require('../lib/auth');
+
+// ⚠️ CORS permissif (API8) : on reflète l'Origin de l'appelant et on autorise les
+//    credentials -> politique « tout le monde peut lire, cookie compris ».
+router.use((req, res, next) => {
+  res.set('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.set('Access-Control-Allow-Credentials', 'true');
+  next();
+});
 
 // GET /api/v1/users/:id — fiche utilisateur.
 // ⚠️ BOLA (API1) : aucun contrôle de propriété sur :id.

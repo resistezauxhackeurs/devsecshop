@@ -5,6 +5,9 @@
 //    de chaînes à partir des entrées utilisateur -> injection SQL possible.
 // ⚠️ VULN (TP3 - Brute force) : aucune limite de tentatives, aucun verrouillage
 //    de compte -> le login peut être brute-forcé (ex. Burp Intruder).
+// ⚠️ VULN (TP4 - open redirect) : le paramètre `next` du login est suivi sans
+//    validation -> /login?next=https://evil.example renvoie la victime vers un
+//    site attaquant après connexion (ZAP le remonte au scan DAST).
 
 'use strict';
 
@@ -19,7 +22,7 @@ function md5(s) {
 }
 
 router.get('/login', (req, res) => {
-  res.render('login', { error: null });
+  res.render('login', { error: null, next: req.query.next || '' });
 });
 
 router.post('/login', (req, res) => {
@@ -43,7 +46,8 @@ router.post('/login', (req, res) => {
   }
 
   res.cookie('session', sign(user), { httpOnly: true });
-  res.redirect('/');
+  // ⚠️ open redirect : `next` suivi sans validation.
+  res.redirect(req.body.next || '/');
 });
 
 router.get('/register', (req, res) => {
