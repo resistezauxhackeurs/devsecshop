@@ -4,6 +4,7 @@
 <div class="card" style="max-width:380px">
   <% if (error) { %><p class="err"><%= error %></p><% } %>
   <form method="post" action="/login">
+    <input type="hidden" name="next" value="<%= locals.next || '' %>">
     <label>Nom d'utilisateur</label>
     <input name="username" autofocus>
     <label>Mot de passe</label>

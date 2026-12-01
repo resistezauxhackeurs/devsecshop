@@ -28,8 +28,14 @@ const loginLimiter = rateLimit({
   message: 'Trop de tentatives de connexion. Réessayez plus tard.'
 });
 
+// FIX open redirect : n'autoriser qu'un chemin interne (commence par '/', jamais
+// '//' ni '/\' qui enverraient vers un autre site). Sinon -> accueil.
+function safeNext(next) {
+  return typeof next === 'string' && /^\/(?!\/|\\)/.test(next) ? next : '/';
+}
+
 router.get('/login', (req, res) => {
-  res.render('login', { error: null });
+  res.render('login', { error: null, next: req.query.next || '' });
 });
 
 router.post('/login', loginLimiter, (req, res) => {
@@ -46,7 +52,7 @@ router.post('/login', loginLimiter, (req, res) => {
   }
 
   res.cookie('session', sign(user), { httpOnly: true });
-  res.redirect('/');
+  res.redirect(safeNext(req.body.next));   // FIX : redirection interne uniquement
 });
 
 router.get('/register', (req, res) => {
