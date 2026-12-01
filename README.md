@@ -21,6 +21,30 @@ l'intro). Trouve l'IP avec `hostname -I` (Linux) ou `ipconfig` (Windows).
 
 Comptes de démo : `admin`, `alice` (mot de passe `password`), `bob`.
 
+## Reproductibilité (salle hors-ligne)
+
+Les images sont **épinglées** à une version précise (plus de tag mouvant comme `node:20` ou
+`:latest`), pour que le lab se comporte à l'identique dans six mois - une mise à jour d'image
+pourrait sinon corriger une faille attendue par un TP. Versions : `node:20.18.1` (build de
+l'app), `hashicorp/http-echo:1.0.0` (service interne SSRF), `zaproxy/zap-stable:2.15.0` (scan
+DAST). Pour une immuabilité totale, épingler au **digest** (voir le commentaire du `Dockerfile`).
+
+À récupérer **avant la salle** (une fois, avec réseau) :
+
+```bash
+docker pull node:20.18.1
+docker pull hashicorp/http-echo:1.0.0
+docker pull zaproxy/zap-stable:2.15.0
+# + l'image de l'intro (cf. intro/docker-compose.local.yml)
+```
+
+Remettre le lab **à zéro** entre deux groupes :
+
+```bash
+./scripts/reset.sh        # Windows : scripts\reset.bat
+# = docker compose down -v --remove-orphans && docker compose up --build -d
+```
+
 ## TP 0 - intro : « comment une appli se fait compromettre »
 
 Avant DevSecShop, un petit lab PHP **séparé** (dossier `intro/`) : SQLi → récup admin →
@@ -33,7 +57,7 @@ docker compose -f docker-compose.local.yml up -d --build   # -> http://localhost
 
 ## Les TP (DevSecShop)
 
-Les énoncés des TP (TP1 à TP8) sont **fournis séparément** par le formateur. Chaque TP :
+Les énoncés des TP (TP1 à TP10) sont **fournis séparément** par le formateur. Chaque TP :
 **Partie A** tu exploites la faille sur l'app qui tourne ; **Partie B** tu corriges le
 code et tu ajoutes le contrôle CI/CD correspondant (le correctif de référence est sur la
 branche `solution/tpN`).

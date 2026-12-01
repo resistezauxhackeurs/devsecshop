@@ -23,7 +23,8 @@ services:
 
   # Faux service interne (métadonnées / admin) : cible de la SSRF (TP4).
   internal:
-    image: hashicorp/http-echo
+    # Version épinglée (reproductibilité) — pas de tag mouvant « latest ».
+    image: hashicorp/http-echo:1.0.0
     container_name: internal-metadata
     command: ["-text=SECRET-INTERNAL-TOKEN=aws-fake-metadata-9f3b2c"]
     expose:
