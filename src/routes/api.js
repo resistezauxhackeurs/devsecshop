@@ -7,6 +7,7 @@
 // - Mass assignment(API6): liste blanche des champs modifiables (email seul).
 // - BFLA (API5)        : la route d'administration exige requireAdmin.
 // - IDOR vertical      : la réémission de session est limitée à son propre compte.
+// - CORS (API8)        : origines en liste blanche, jamais de reflet arbitraire.
 
 'use strict';
 
@@ -14,6 +15,20 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../lib/db');
 const { requireAuth, requireAdmin, sign } = require('../lib/auth');
+
+// CORS corrigé (API8) : on ne reflète jamais une origine arbitraire. Seules des
+// origines explicitement autorisées reçoivent les en-têtes CORS (ici aucune par
+// défaut : l'API est consommée en même origine). Jamais Allow-Origin:* + credentials.
+const ALLOWED_ORIGINS = new Set([]); // ex. 'https://app.devsecshop.test'
+router.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Access-Control-Allow-Credentials', 'true');
+    res.set('Vary', 'Origin');
+  }
+  next();
+});
 
 // Projection publique : jamais password, jamais is_admin.
 function publicUser(u) {
