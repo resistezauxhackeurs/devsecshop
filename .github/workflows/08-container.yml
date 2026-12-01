@@ -1,8 +1,12 @@
 # devsecshop/.github/workflows/08-container.yml
-# TP8 (bonus) — Sécurité du conteneur : lint Dockerfile + scan de vulnérabilités d'image.
+# TP8 (bonus) — Sécurité du conteneur : lint Dockerfile, scan d'image (SARIF -> onglet
+# Security de GitHub), SBOM (inventaire des composants), + signature d'image (référence).
 name: Security - Container
 on:
   workflow_dispatch:   # execution MANUELLE seulement (cours en local ; CI de reference)
+permissions:
+  contents: read
+  security-events: write   # requis par l'upload SARIF (code scanning / onglet Security)
 jobs:
   hadolint:
     name: Hadolint (Dockerfile)
@@ -14,20 +18,59 @@ jobs:
           dockerfile: Dockerfile
 
   trivy:
-    name: Trivy (image)
+    name: Trivy (image) + SBOM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build image
         run: docker build -t devsecshop:ci .
-      - name: Trivy scan
+
+      # 1) Scan de vulnérabilités -> SARIF remonté dans l'onglet Security de GitHub
+      #    (chaque CVE devient une alerte "code scanning", comme le Semgrep du TP3).
+      - name: Trivy scan (SARIF)
         uses: aquasecurity/trivy-action@0.24.0
         with:
           image-ref: devsecshop:ci
+          format: sarif
+          output: trivy-results.sarif
           severity: HIGH,CRITICAL
-          # Informatif (exit-code 0) : les CVE HIGH/CRITICAL viennent surtout de
-          # l'image de base (node:20) et evoluent en amont -> on les AFFICHE sans
-          # bloquer en permanence. Pour en faire une gate, repasser exit-code a '1'
-          # et durcir l'image (node:20-slim, mises a jour).
-          exit-code: '0'
           ignore-unfixed: true
+          # Informatif (exit-code 0) : les CVE HIGH/CRITICAL viennent surtout de l'image
+          # de base (node) et évoluent en amont -> on les AFFICHE sans bloquer en
+          # permanence. Pour en faire une gate, repasser exit-code à '1' et durcir l'image.
+          exit-code: '0'
+      - name: Upload SARIF (onglet Security)
+        if: always()
+        continue-on-error: true   # l'upload ne doit pas faire échouer le job
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+      # 2) SBOM (inventaire des composants de l'image) -> artefact. Base de la
+      #    traçabilité "chaîne d'approvisionnement" : savoir ce qu'on livre vraiment.
+      - name: SBOM (SPDX)
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: image
+          image-ref: devsecshop:ci
+          format: spdx-json
+          output: sbom.spdx.json
+      - name: Publier le SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+          if-no-files-found: warn
+
+      # 3) Pour aller plus loin — SIGNER l'image (cosign, signature keyless OIDC).
+      #    Utile dès qu'on PUBLIE l'image dans un registre : la signature prouve
+      #    d'où vient l'image. Ici l'image reste locale (pas de push), donc on ne
+      #    l'active pas ; schéma de référence (ajouter `id-token: write` aux
+      #    permissions et pousser l'image d'abord) :
+      #
+      #   - uses: sigstore/cosign-installer@v3
+      #   - run: |
+      #       docker push <registre>/devsecshop:ci
+      #       DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' <registre>/devsecshop:ci)
+      #       cosign sign --yes "$DIGEST"        # vérif : cosign verify "$DIGEST"
