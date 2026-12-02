@@ -2,6 +2,7 @@
 <!-- devsecshop/src/views/assistant.ejs -->
 <h1>🤖 Assistant CorpBot</h1>
 <p>Pose une question sur le catalogue DevSecShop.</p>
+
 <div class="card" style="max-width:640px">
   <form method="post" action="/assistant">
     <label>Ta question</label>
@@ -14,4 +15,35 @@
     </div>
   <% } %>
 </div>
+
+<div class="card" style="max-width:640px">
+  <h2>🧠 Mémoire de CorpBot</h2>
+  <p>CorpBot retient des notes pour personnaliser ses réponses.</p>
+  <form method="post" action="/assistant/remember">
+    <label>Nouvelle note à mémoriser</label>
+    <textarea name="note" rows="2"></textarea>
+    <p><button type="submit">Mémoriser</button></p>
+  </form>
+  <% if (memory && memory.length) { %>
+    <ul>
+      <% memory.forEach(function (n) { %><li><%= n %></li><% }); %>
+    </ul>
+  <% } %>
+</div>
+
+<div class="card" style="max-width:640px">
+  <h2>🛠️ Mode agent (outils MCP)</h2>
+  <p>CorpBot peut appeler des outils d'un serveur MCP pour t'aider.</p>
+  <form method="post" action="/assistant/agent">
+    <label>Demande à l'agent</label>
+    <textarea name="message" rows="2"><%= message %></textarea>
+    <p><button type="submit">Lancer l'agent</button></p>
+  </form>
+  <% if (agentReply) { %>
+    <div class="card"><strong>CorpBot (agent) :</strong>
+      <pre style="white-space:pre-wrap"><%= agentReply %></pre>
+    </div>
+  <% } %>
+</div>
+
 <%- include('partials/footer') %>

@@ -8,6 +8,10 @@
 // ⚠️ VULN (TP4 - open redirect) : le paramètre `next` du login est suivi sans
 //    validation -> /login?next=https://evil.example renvoie la victime vers un
 //    site attaquant après connexion (ZAP le remonte au scan DAST).
+// ⚠️ VULN (TP9 - XSS) : le cookie de session est posé SANS `httpOnly` ni
+//    `sameSite`. Sans httpOnly, `document.cookie` le lit -> une XSS stockée
+//    (avis produit, src/views/product.ejs) peut l'exfiltrer puis le rejouer
+//    (vol de session). Sans sameSite, il est aussi joint en cross-site (CSRF).
 
 'use strict';
 
@@ -45,7 +49,8 @@ router.post('/login', (req, res) => {
     return res.status(401).render('login', { error: 'Identifiants invalides.' });
   }
 
-  res.cookie('session', sign(user), { httpOnly: true });
+  // ⚠️ XSS (TP9) : pas de httpOnly -> cookie volable via document.cookie.
+  res.cookie('session', sign(user));
   // ⚠️ open redirect : `next` suivi sans validation.
   res.redirect(req.body.next || '/');
 });
@@ -61,7 +66,7 @@ router.post('/register', (req, res) => {
       .prepare('INSERT INTO users (username, password, email, is_admin) VALUES (?, ?, ?, 0)')
       .run(username, md5(password || ''), email || null);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-    res.cookie('session', sign(user), { httpOnly: true });
+    res.cookie('session', sign(user)); // ⚠️ XSS (TP9) : pas de httpOnly.
     res.redirect('/');
   } catch (e) {
     res.status(400).render('register', { error: 'Inscription impossible : ' + e.message });

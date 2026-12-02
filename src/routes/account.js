@@ -11,6 +11,11 @@
 // ⚠️ VULN (TP8 - Upload) : POST /account/avatar écrit un fichier fourni par le
 //    client sans valider le nom (path traversal) ni le type/contenu (SVG/HTML
 //    servi depuis /avatars -> XSS stockée).
+// ⚠️ VULN (TP5 - SSTI) : POST /account/greeting/preview compile l'entrée comme
+//    un template EJS -> exécution de code serveur (SSTI, RCE).
+// ⚠️ VULN (TP8 - race condition / TOCTOU) : POST /account/welcome-bonus vérifie
+//    puis écrit avec une fenêtre async entre les deux -> réclamé plusieurs fois
+//    en parallèle (double-dépense).
 
 'use strict';
 
@@ -18,6 +23,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const serialize = require('node-serialize');
+const ejs = require('ejs');
 const _ = require('lodash');
 const router = express.Router();
 const { db } = require('../lib/db');
@@ -66,6 +72,27 @@ router.post('/prefs', requireAuth, (req, res) => {
   const encoded = Buffer.from(serialize.serialize(prefs)).toString('base64');
   res.cookie('prefs', encoded);
   res.redirect('/account/profile');
+});
+
+// Aperçu d'un message d'accueil personnalisable (ex. « Bonjour <%= user.username %> »).
+// ⚠️ SSTI : l'entrée utilisateur est compilée comme un template EJS. Payload de
+//    preuve : <%= 7*7 %> (=49), puis RCE via process.mainModule.require(...).
+router.post('/greeting/preview', requireAuth, (req, res) => {
+  const tpl = req.body.greeting || 'Bonjour <%= user.username %> !';
+  res.send(ejs.render(tpl, { user: req.user }));
+});
+
+// Réclamer le bonus de bienvenue (une seule fois par compte).
+// ⚠️ Race condition (TOCTOU) : on vérifie l'absence de réclamation, PUIS on écrit,
+//    avec une opération asynchrone entre les deux. Des requêtes concurrentes
+//    passent toutes le test avant la première écriture -> bonus réclamé N fois.
+router.post('/welcome-bonus', requireAuth, async (req, res) => {
+  const uid = req.user.uid;
+  const already = db.prepare('SELECT 1 FROM bonus_claims WHERE user_id = ?').get(uid);
+  if (already) return res.json({ granted: false, reason: 'déjà réclamé' });
+  await new Promise((r) => setTimeout(r, 15)); // fenêtre TOCTOU (vérif. anti-fraude fictive)
+  db.prepare('INSERT INTO bonus_claims (user_id) VALUES (?)').run(uid);
+  res.json({ granted: true });
 });
 
 // Lecture des préférences : désérialisation du cookie.

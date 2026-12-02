@@ -36,3 +36,21 @@ CREATE TABLE IF NOT EXISTS reviews (
   body       TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Réclamations du bonus de bienvenue, une par compte (TP8 - race condition).
+-- Pas de contrainte UNIQUE : la limite « une fois » est faite en code (et doit
+-- être rendue atomique dans le correctif).
+CREATE TABLE IF NOT EXISTS bonus_claims (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL
+);
+
+-- Mémoire persistante de l'assistant CorpBot (TP10 - memory poisoning).
+-- ⚠️ VULN : mémoire GLOBALE (pas de colonne user_id) : n'importe quel visiteur
+-- écrit des « notes » qui sont ensuite injectées dans le contexte du modèle
+-- pour TOUS les utilisateurs suivants. Le correctif scope la mémoire par compte.
+CREATE TABLE IF NOT EXISTS assistant_memory (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  content    TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
